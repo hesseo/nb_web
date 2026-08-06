@@ -1,65 +1,153 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import TopTabs from "@/components/TopTabs";
+import CategoryFilter from "@/components/CategoryFilter";
+import GalleryGrid from "@/components/GalleryGrid";
+import DetailModal from "@/components/DetailModal";
+import VideoLinkGrid from "@/components/VideoLinkGrid";
+import { tabs } from "@/data/tabs";
+import { getCategoriesForTab } from "@/data/taxonomy";
+import { fetchTabImages } from "@/lib/gallery";
+import type { GalleryImage } from "@/types/gallery";
+
+const EMPTY_IMAGES: GalleryImage[] = [];
 
 export default function Home() {
+  const [activeTab, setActiveTab] = useState("popup-banner");
+  const [parentId, setParentId] = useState("");
+  const [childId, setChildId] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
+  const [keyword, setKeyword] = useState("");
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+
+  type ImagesState =
+    | { tab: string; status: "success"; images: GalleryImage[] }
+    | { tab: string; status: "error" };
+
+  const [imagesState, setImagesState] = useState<ImagesState | null>(null);
+
+  const activeTabInfo = tabs.find((tab) => tab.slug === activeTab);
+
+  // 카테고리(드롭다운 구조)는 고정 taxonomy에서 즉시 계산 — Supabase 조회와 무관하게 항상 존재
+  const tabCategories = useMemo(
+    () => (activeTabInfo ? getCategoriesForTab(activeTabInfo.name) : []),
+    [activeTabInfo]
+  );
+
+  useEffect(() => {
+    if (activeTab === "video" || !activeTabInfo) return;
+
+    let cancelled = false;
+
+    fetchTabImages(activeTabInfo.name)
+      .then((images) => {
+        if (cancelled) return;
+        setImagesState({ tab: activeTab, status: "success", images });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setImagesState({ tab: activeTab, status: "error" });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, activeTabInfo]);
+
+  const currentImagesState = imagesState?.tab === activeTab ? imagesState : null;
+  const loading = activeTab !== "video" && currentImagesState === null;
+  const loadError = currentImagesState?.status === "error";
+  const tabImages =
+    currentImagesState?.status === "success"
+      ? currentImagesState.images
+      : EMPTY_IMAGES;
+
+  const filteredImages = useMemo(() => {
+    return tabImages.filter((image) => {
+      const category = tabCategories.find((c) => c.id === image.categoryId);
+      if (childId) {
+        if (image.categoryId !== childId) return false;
+      } else if (parentId) {
+        if (category?.parentId !== parentId) return false;
+      }
+      if (dateFilter && !image.createdAt.startsWith(dateFilter)) {
+        return false;
+      }
+      if (keyword && !image.title.includes(keyword)) {
+        return false;
+      }
+      return true;
+    });
+  }, [tabImages, tabCategories, parentId, childId, dateFilter, keyword]);
+
+  function handleTabChange(slug: string) {
+    setActiveTab(slug);
+    setParentId("");
+    setChildId("");
+    setDateFilter("");
+    setKeyword("");
+  }
+
+  function handleParentChange(id: string) {
+    setParentId(id);
+    setChildId("");
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <div className="min-h-screen bg-white">
+      <TopTabs tabs={tabs} activeSlug={activeTab} onSelect={handleTabChange} />
+
+      <main className="mx-auto max-w-[1100px] px-4 py-12 sm:px-8">
+        <div className="mb-10 text-center">
+          <h1 className="mb-2 text-2xl font-semibold text-neutral-900">
+            {activeTabInfo?.name}
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+          <p className="text-sm text-neutral-500">{activeTabInfo?.nameEn}</p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+
+        {activeTab === "video" ? (
+          <VideoLinkGrid />
+        ) : (
+          <>
+            <div className="mb-8">
+              <CategoryFilter
+                key={activeTab}
+                categories={tabCategories}
+                allImages={tabImages}
+                parentId={parentId}
+                childId={childId}
+                dateFilter={dateFilter}
+                onParentChange={handleParentChange}
+                onChildChange={setChildId}
+                onDateChange={setDateFilter}
+                onSearch={setKeyword}
+              />
+            </div>
+
+            {loadError ? (
+              <p className="py-20 text-center text-neutral-500">
+                이미지를 불러오지 못했습니다. Supabase 연결 정보를 확인해주세요.
+              </p>
+            ) : loading ? (
+              <p className="py-20 text-center text-neutral-500">
+                불러오는 중...
+              </p>
+            ) : (
+              <GalleryGrid images={filteredImages} onSelect={setSelectedIndex} />
+            )}
+          </>
+        )}
       </main>
+
+      {activeTab !== "video" && selectedIndex !== null && (
+        <DetailModal
+          images={filteredImages}
+          index={selectedIndex}
+          onClose={() => setSelectedIndex(null)}
+          onNavigate={setSelectedIndex}
+        />
+      )}
     </div>
   );
 }
