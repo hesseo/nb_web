@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import TopTabs from "@/components/TopTabs";
 import CategoryFilter from "@/components/CategoryFilter";
 import GalleryGrid from "@/components/GalleryGrid";
@@ -12,6 +12,7 @@ import { fetchTabImages } from "@/lib/gallery";
 import type { Category, GalleryImage } from "@/types/gallery";
 
 const EMPTY_IMAGES: GalleryImage[] = [];
+const PAGE_SIZE = 30;
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState("popup-banner");
@@ -20,6 +21,11 @@ export default function Home() {
   const [dateFilter, setDateFilter] = useState("");
   const [keyword, setKeyword] = useState("");
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [visibleState, setVisibleState] = useState({
+    key: "",
+    count: PAGE_SIZE,
+  });
+  const sentinelRef = useRef<HTMLDivElement>(null);
 
   type ImagesState =
     | { tab: string; status: "success"; images: GalleryImage[] }
@@ -97,6 +103,35 @@ export default function Home() {
     });
   }, [tabImages, tabCategories, parentId, childId, dateFilter, keyword]);
 
+  // 필터 조건이 바뀌면 처음부터 다시 PAGE_SIZE만큼만 보여줌 — filterKey가 바뀌면 자동으로 리셋된 값을 씀
+  const filterKey = `${activeTab}|${parentId}|${childId}|${dateFilter}|${keyword}`;
+  const visibleCount = visibleState.key === filterKey ? visibleState.count : PAGE_SIZE;
+  const visibleImages = filteredImages.slice(0, visibleCount);
+
+  // 스크롤이 끝에 닿으면 다음 배치를 더 보여줌
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          setVisibleState((prev) => {
+            const currentCount = prev.key === filterKey ? prev.count : PAGE_SIZE;
+            return {
+              key: filterKey,
+              count: Math.min(currentCount + PAGE_SIZE, filteredImages.length),
+            };
+          });
+        }
+      },
+      { rootMargin: "400px" }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [filterKey, filteredImages.length]);
+
   function handleTabChange(slug: string) {
     setActiveTab(slug);
     setParentId("");
@@ -150,7 +185,12 @@ export default function Home() {
                 불러오는 중...
               </p>
             ) : (
-              <GalleryGrid images={filteredImages} onSelect={setSelectedIndex} />
+              <>
+                <GalleryGrid images={visibleImages} onSelect={setSelectedIndex} />
+                {visibleCount < filteredImages.length && (
+                  <div ref={sentinelRef} className="h-10" />
+                )}
+              </>
             )}
           </>
         )}
