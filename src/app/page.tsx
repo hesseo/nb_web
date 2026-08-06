@@ -7,9 +7,9 @@ import GalleryGrid from "@/components/GalleryGrid";
 import DetailModal from "@/components/DetailModal";
 import VideoLinkGrid from "@/components/VideoLinkGrid";
 import { tabs } from "@/data/tabs";
-import { getCategoriesForTab } from "@/data/taxonomy";
+import { getParentCategoriesForTab, parseCategoryId } from "@/data/taxonomy";
 import { fetchTabImages } from "@/lib/gallery";
-import type { GalleryImage } from "@/types/gallery";
+import type { Category, GalleryImage } from "@/types/gallery";
 
 const EMPTY_IMAGES: GalleryImage[] = [];
 
@@ -28,12 +28,6 @@ export default function Home() {
   const [imagesState, setImagesState] = useState<ImagesState | null>(null);
 
   const activeTabInfo = tabs.find((tab) => tab.slug === activeTab);
-
-  // 카테고리(드롭다운 구조)는 고정 taxonomy에서 즉시 계산 — Supabase 조회와 무관하게 항상 존재
-  const tabCategories = useMemo(
-    () => (activeTabInfo ? getCategoriesForTab(activeTabInfo.name) : []),
-    [activeTabInfo]
-  );
 
   useEffect(() => {
     if (activeTab === "video" || !activeTabInfo) return;
@@ -63,6 +57,24 @@ export default function Home() {
       ? currentImagesState.images
       : EMPTY_IMAGES;
 
+  // 1차 카테고리(대분류)는 고정 목록, 2차 카테고리(회사/항목명)는 실제 이미지에서 동적으로 뽑음
+  const tabCategories = useMemo<Category[]>(() => {
+    if (!activeTabInfo) return [];
+    const parents = getParentCategoriesForTab(activeTabInfo.name);
+    const childMap = new Map<string, Category>();
+    for (const image of tabImages) {
+      if (childMap.has(image.categoryId)) continue;
+      const { subcategory, subType } = parseCategoryId(image.categoryId);
+      childMap.set(image.categoryId, {
+        id: image.categoryId,
+        name: subType,
+        parentId: subcategory,
+        tabSlug: activeTabInfo.name,
+      });
+    }
+    return [...parents, ...childMap.values()];
+  }, [activeTabInfo, tabImages]);
+
   const filteredImages = useMemo(() => {
     return tabImages.filter((image) => {
       const category = tabCategories.find((c) => c.id === image.categoryId);
@@ -74,8 +86,12 @@ export default function Home() {
       if (dateFilter && !image.createdAt.startsWith(dateFilter)) {
         return false;
       }
-      if (keyword && !image.title.includes(keyword)) {
-        return false;
+      if (keyword) {
+        const { subcategory, subType } = parseCategoryId(image.categoryId);
+        const haystack = `${image.title} ${subcategory} ${subType}`.normalize(
+          "NFC"
+        );
+        if (!haystack.includes(keyword.normalize("NFC"))) return false;
       }
       return true;
     });

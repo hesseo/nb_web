@@ -6,5 +6,6 @@ export const tabs: Tab[] = [
   { slug: "popup-banner", name: "상세페이지", nameEn: "Detail Page" },
   { slug: "smart-store", name: "SNS 콘텐츠", nameEn: "SNS Content" },
   { slug: "content", name: "AI 활용", nameEn: "AI Content" },
+  { slug: "print", name: "인쇄물", nameEn: "Print" },
   { slug: "video", name: "영상", nameEn: "Video" },
 ];
