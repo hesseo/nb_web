@@ -15,7 +15,7 @@ const EMPTY_IMAGES: GalleryImage[] = [];
 const PAGE_SIZE = 30;
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState("popup-banner");
+  const [activeTab, setActiveTab] = useState("media-banner");
   const [parentId, setParentId] = useState("");
   const [childId, setChildId] = useState("");
   const [dateFilter, setDateFilter] = useState("");
