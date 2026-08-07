@@ -8,6 +8,7 @@ type ImageRow = {
   category: string;
   subcategory: string | null;
   sub_type: string | null;
+  group_name: string | null;
   image_url: string;
   width: number | null;
   height: number | null;
@@ -18,7 +19,7 @@ export async function fetchTabImages(tabName: string): Promise<GalleryImage[]> {
   const { data, error } = await supabase
     .from("images")
     .select(
-      "id, title, category, subcategory, sub_type, image_url, width, height, created_at"
+      "id, title, category, subcategory, sub_type, group_name, image_url, width, height, created_at"
     )
     .eq("category", tabName)
     .order("created_at", { ascending: false });
@@ -38,6 +39,7 @@ export async function fetchTabImages(tabName: string): Promise<GalleryImage[]> {
       height: row.height ?? 400,
       categoryId: categoryIdFor(subcategory, subType),
       createdAt: row.created_at.slice(0, 10),
+      groupName: row.group_name?.normalize("NFC") ?? null,
     };
   });
 }

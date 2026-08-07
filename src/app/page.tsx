@@ -9,6 +9,7 @@ import VideoLinkGrid from "@/components/VideoLinkGrid";
 import { tabs } from "@/data/tabs";
 import { getParentCategoriesForTab, parseCategoryId } from "@/data/taxonomy";
 import { fetchTabImages } from "@/lib/gallery";
+import { groupImages } from "@/lib/groupImages";
 import type { Category, GalleryImage } from "@/types/gallery";
 
 const EMPTY_IMAGES: GalleryImage[] = [];
@@ -103,10 +104,16 @@ export default function Home() {
     });
   }, [tabImages, tabCategories, parentId, childId, dateFilter, keyword]);
 
+  // 같은 하위폴더(group_name) 이미지들을 카드 하나로 묶음
+  const filteredEntries = useMemo(
+    () => groupImages(filteredImages),
+    [filteredImages]
+  );
+
   // 필터 조건이 바뀌면 처음부터 다시 PAGE_SIZE만큼만 보여줌 — filterKey가 바뀌면 자동으로 리셋된 값을 씀
   const filterKey = `${activeTab}|${parentId}|${childId}|${dateFilter}|${keyword}`;
   const visibleCount = visibleState.key === filterKey ? visibleState.count : PAGE_SIZE;
-  const visibleImages = filteredImages.slice(0, visibleCount);
+  const visibleEntries = filteredEntries.slice(0, visibleCount);
 
   // 스크롤이 끝에 닿으면 다음 배치를 더 보여줌
   useEffect(() => {
@@ -120,7 +127,7 @@ export default function Home() {
             const currentCount = prev.key === filterKey ? prev.count : PAGE_SIZE;
             return {
               key: filterKey,
-              count: Math.min(currentCount + PAGE_SIZE, filteredImages.length),
+              count: Math.min(currentCount + PAGE_SIZE, filteredEntries.length),
             };
           });
         }
@@ -130,7 +137,7 @@ export default function Home() {
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [filterKey, filteredImages.length]);
+  }, [filterKey, filteredEntries.length]);
 
   function handleTabChange(slug: string) {
     setActiveTab(slug);
@@ -186,8 +193,8 @@ export default function Home() {
               </p>
             ) : (
               <>
-                <GalleryGrid images={visibleImages} onSelect={setSelectedIndex} />
-                {visibleCount < filteredImages.length && (
+                <GalleryGrid entries={visibleEntries} onSelect={setSelectedIndex} />
+                {visibleCount < filteredEntries.length && (
                   <div ref={sentinelRef} className="h-10" />
                 )}
               </>
@@ -198,10 +205,10 @@ export default function Home() {
 
       {activeTab !== "video" && selectedIndex !== null && (
         <DetailModal
-          images={filteredImages}
-          index={selectedIndex}
+          entries={filteredEntries}
+          entryIndex={selectedIndex}
           onClose={() => setSelectedIndex(null)}
-          onNavigate={setSelectedIndex}
+          onNavigateEntry={setSelectedIndex}
         />
       )}
     </div>

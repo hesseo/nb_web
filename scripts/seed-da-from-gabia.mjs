@@ -66,7 +66,7 @@ function parseEntry(relSegments) {
   const rest = relSegments.slice(1);
   const filename = rest[rest.length - 1];
   let subType;
-  let extraFolder = "";
+  let groupName = null;
 
   if (rest.length === 1) {
     // file directly under subcategory folder (2차 폴더 없음)
@@ -74,14 +74,14 @@ function parseEntry(relSegments) {
   } else if (rest.length === 2) {
     subType = rest[0];
   } else {
+    // 2차 폴더 안에 또 폴더가 있는 경우 — 그 폴더명을 그룹으로 묶어서 상세모달에서 슬라이드로 보여줌
     subType = rest[0];
-    extraFolder = rest.slice(1, -1).join(" ");
+    groupName = rest.slice(1, -1).join(" ");
   }
 
-  const base = filename.replace(/\.[a-zA-Z0-9]+$/, "");
-  const title = extraFolder ? `${extraFolder} ${base}`.trim() : base;
+  const title = filename.replace(/\.[a-zA-Z0-9]+$/, "");
 
-  return { subcategory, subType, title };
+  return { subcategory, subType, title, groupName };
 }
 
 function sqlEscape(str) {
@@ -126,32 +126,34 @@ async function main() {
 
     const relPath = file.path.slice(DA_ROOT.length).replace(/^\/+/, "");
     const segments = relPath.split("/");
-    const { subcategory, subType, title } = parseEntry(segments);
+    const { subcategory, subType, title, groupName } = parseEntry(segments);
     const url = buildPublicUrl(file.path);
 
     process.stdout.write(
-      `[${done}/${files.length}] ${subcategory} / ${subType} — ${name}\n`
+      `[${done}/${files.length}] ${subcategory} / ${subType}${
+        groupName ? ` / [${groupName}]` : ""
+      } — ${name}\n`
     );
 
     try {
       const { width, height } = await fetchDimensions(url);
-      rows.push({ title, subcategory, subType, url, width, height });
+      rows.push({ title, subcategory, subType, groupName, url, width, height });
       perSubcategory[subcategory] = (perSubcategory[subcategory] ?? 0) + 1;
     } catch (err) {
       skipped.push({ path: file.path, reason: err.message });
     }
   }
 
-  const sqlLines = rows.map(
-    (r) =>
-      `('${sqlEscape(r.title)}', '${TAB_CATEGORY}', '${sqlEscape(
-        r.subcategory
-      )}', '${sqlEscape(r.subType)}', '${sqlEscape(r.url)}', ${r.width}, ${
-        r.height
-      })`
-  );
+  const sqlLines = rows.map((r) => {
+    const groupValue = r.groupName ? `'${sqlEscape(r.groupName)}'` : "null";
+    return `('${sqlEscape(r.title)}', '${TAB_CATEGORY}', '${sqlEscape(
+      r.subcategory
+    )}', '${sqlEscape(r.subType)}', ${groupValue}, '${sqlEscape(
+      r.url
+    )}', ${r.width}, ${r.height})`;
+  });
   const sql =
-    "insert into images (title, category, subcategory, sub_type, image_url, width, height) values\n" +
+    "insert into images (title, category, subcategory, sub_type, group_name, image_url, width, height) values\n" +
     sqlLines.join(",\n") +
     ";\n";
 
