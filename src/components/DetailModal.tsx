@@ -74,8 +74,6 @@ export default function DetailModal({ images, index, onClose, onNavigate }: Prop
           height={image.height}
           className="max-h-[75vh] w-auto rounded-md object-contain"
         />
-
-        <div className="mt-3 text-sm text-white">{image.title}</div>
       </div>
     </div>
   );

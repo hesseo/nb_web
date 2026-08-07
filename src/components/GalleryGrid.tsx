@@ -34,11 +34,7 @@ export default function GalleryGrid({ images, onSelect }: Props) {
             sizes="(max-width: 640px) 50vw, 334px"
             className="w-full transition-transform duration-300 group-hover:scale-105"
           />
-          <div className="pointer-events-none absolute inset-0 flex items-end bg-black/0 transition-colors group-hover:bg-black/40">
-            <span className="w-full translate-y-2 p-3 text-sm text-white opacity-0 transition-all group-hover:translate-y-0 group-hover:opacity-100">
-              {image.title}
-            </span>
-          </div>
+          <div className="pointer-events-none absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20" />
         </button>
       ))}
     </div>
