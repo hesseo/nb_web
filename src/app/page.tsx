@@ -19,7 +19,6 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState("media-banner");
   const [parentId, setParentId] = useState("");
   const [childId, setChildId] = useState("");
-  const [dateFilter, setDateFilter] = useState("");
   const [keyword, setKeyword] = useState("");
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [visibleState, setVisibleState] = useState({
@@ -90,9 +89,6 @@ export default function Home() {
       } else if (parentId) {
         if (category?.parentId !== parentId) return false;
       }
-      if (dateFilter && !image.createdAt.startsWith(dateFilter)) {
-        return false;
-      }
       if (keyword) {
         const { subcategory, subType } = parseCategoryId(image.categoryId);
         const haystack = `${image.title} ${subcategory} ${subType}`.normalize(
@@ -102,7 +98,7 @@ export default function Home() {
       }
       return true;
     });
-  }, [tabImages, tabCategories, parentId, childId, dateFilter, keyword]);
+  }, [tabImages, tabCategories, parentId, childId, keyword]);
 
   // 같은 하위폴더(group_name) 이미지들을 카드 하나로 묶음
   const filteredEntries = useMemo(
@@ -111,7 +107,7 @@ export default function Home() {
   );
 
   // 필터 조건이 바뀌면 처음부터 다시 PAGE_SIZE만큼만 보여줌 — filterKey가 바뀌면 자동으로 리셋된 값을 씀
-  const filterKey = `${activeTab}|${parentId}|${childId}|${dateFilter}|${keyword}`;
+  const filterKey = `${activeTab}|${parentId}|${childId}|${keyword}`;
   const visibleCount = visibleState.key === filterKey ? visibleState.count : PAGE_SIZE;
   const visibleEntries = filteredEntries.slice(0, visibleCount);
 
@@ -143,13 +139,18 @@ export default function Home() {
     setActiveTab(slug);
     setParentId("");
     setChildId("");
-    setDateFilter("");
     setKeyword("");
   }
 
   function handleParentChange(id: string) {
     setParentId(id);
     setChildId("");
+  }
+
+  function handleResetFilters() {
+    setParentId("");
+    setChildId("");
+    setKeyword("");
   }
 
   return (
@@ -175,11 +176,10 @@ export default function Home() {
                 allImages={tabImages}
                 parentId={parentId}
                 childId={childId}
-                dateFilter={dateFilter}
                 onParentChange={handleParentChange}
                 onChildChange={setChildId}
-                onDateChange={setDateFilter}
                 onSearch={setKeyword}
+                onReset={handleResetFilters}
               />
             </div>
 
