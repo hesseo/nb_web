@@ -1,12 +1,11 @@
 import { tabs } from "@/data/tabs";
 import { getParentCategoriesForTab } from "@/data/taxonomy";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import LogoutButton from "@/components/admin/LogoutButton";
 import UploadForm from "./UploadForm";
 
 export const maxDuration = 60;
 
-export default async function AdminUploadPage() {
+export default function AdminUploadPage() {
   const manageableTabs = tabs.filter((t) => t.slug !== "video");
   const tabNames = manageableTabs.map((t) => t.name);
   const parentCategoriesByTab = Object.fromEntries(
@@ -15,32 +14,6 @@ export default async function AdminUploadPage() {
       getParentCategoriesForTab(name).map((c) => c.name),
     ])
   );
-
-  const supabase = await createSupabaseServerClient();
-  const { data: rows } = await supabase
-    .from("images")
-    .select("category, subcategory, sub_type");
-
-  const subTypeOptionsByTabAndSubcategory: Record<string, Record<string, string[]>> = {};
-  for (const row of (rows ?? []) as {
-    category: string;
-    subcategory: string | null;
-    sub_type: string | null;
-  }[]) {
-    const tab = row.category;
-    const sub = row.subcategory ?? "기타";
-    const type = row.sub_type ?? "기타";
-    if (!subTypeOptionsByTabAndSubcategory[tab]) subTypeOptionsByTabAndSubcategory[tab] = {};
-    if (!subTypeOptionsByTabAndSubcategory[tab][sub]) subTypeOptionsByTabAndSubcategory[tab][sub] = [];
-    if (!subTypeOptionsByTabAndSubcategory[tab][sub].includes(type)) {
-      subTypeOptionsByTabAndSubcategory[tab][sub].push(type);
-    }
-  }
-  for (const tab of Object.keys(subTypeOptionsByTabAndSubcategory)) {
-    for (const sub of Object.keys(subTypeOptionsByTabAndSubcategory[tab])) {
-      subTypeOptionsByTabAndSubcategory[tab][sub].sort((a, b) => a.localeCompare(b, "ko"));
-    }
-  }
 
   return (
     <div className="min-h-screen bg-neutral-50">
@@ -57,11 +30,7 @@ export default async function AdminUploadPage() {
       </header>
 
       <main className="flex min-h-[calc(100vh-73px)] items-center justify-center px-6 py-8 sm:px-10">
-        <UploadForm
-          tabNames={tabNames}
-          parentCategoriesByTab={parentCategoriesByTab}
-          subTypeOptionsByTabAndSubcategory={subTypeOptionsByTabAndSubcategory}
-        />
+        <UploadForm tabNames={tabNames} parentCategoriesByTab={parentCategoriesByTab} />
       </main>
     </div>
   );

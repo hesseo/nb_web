@@ -5,6 +5,7 @@ import { imageSize } from "image-size";
 import { Readable } from "node:stream";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { buildGabiaPublicUrl } from "@/lib/gabiaFtp";
 
 // 가비아 실제 폴더명은 탭 이름과 글자가 다른 경우가 있어(예: "상페페이지"),
 // scripts/seed-all-from-gabia.mjs의 FOLDER_TO_TAB을 그대로 뒤집어서 씀 — 새로 올리는 파일도
@@ -17,13 +18,24 @@ const TAB_TO_FOLDER: Record<string, string> = {
   "AI 활용": "AI활용",
 };
 
-function buildPublicUrl(remotePath: string) {
-  const base = process.env.GABIA_IMAGE_BASE_URL!.replace(/\/$/, "");
-  const encoded = remotePath
-    .split("/")
-    .map((seg) => (seg ? encodeURIComponent(seg) : ""))
-    .join("/");
-  return `${base}${encoded}`;
+// 가비아 원본 폴더명은 대부분 macOS에서 넘어온 NFD 형태라, 코드에서 NFC로 새로 만들면
+// 겉보기엔 같은 이름인데 다른 폴더로 인식돼 중복 생성될 수 있음 — 실제 폴더 목록을 조회해서
+// NFC 기준으로 같은 이름이 이미 있으면 그 폴더의 원래 이름(바이트)을 그대로 재사용
+async function resolveExistingDirName(
+  client: Client,
+  parentDir: string,
+  desiredName: string
+): Promise<string> {
+  try {
+    const items = await client.list(parentDir);
+    const match = items.find(
+      (item) => item.isDirectory && item.name.normalize("NFC") === desiredName.normalize("NFC")
+    );
+    if (match) return match.name;
+  } catch {
+    // 상위 폴더가 아직 없으면 목록 조회가 실패할 수 있음 — 이 경우 새로 만들 이름을 그대로 씀
+  }
+  return desiredName;
 }
 
 export type UploadResult =
@@ -59,15 +71,6 @@ export async function uploadImages(formData: FormData): Promise<UploadResult> {
     return { success: false, error: "업로드할 파일을 선택해주세요." };
   }
 
-  const remoteDirSegments = [
-    "design_portfolio",
-    folder,
-    subcategory,
-    subType,
-    ...(groupName ? [groupName] : []),
-  ];
-  const remoteDir = "/" + remoteDirSegments.join("/");
-
   const client = new Client();
   let uploadedCount = 0;
 
@@ -78,6 +81,12 @@ export async function uploadImages(formData: FormData): Promise<UploadResult> {
       user: process.env.GABIA_FTP_USER,
       password: process.env.GABIA_FTP_PASSWORD,
     });
+
+    let remoteDir = "/design_portfolio";
+    for (const desired of [folder, subcategory, subType, ...(groupName ? [groupName] : [])]) {
+      const resolved = await resolveExistingDirName(client, remoteDir, desired);
+      remoteDir = `${remoteDir}/${resolved}`;
+    }
     await client.ensureDir(remoteDir);
 
     for (const file of files) {
@@ -100,7 +109,7 @@ export async function uploadImages(formData: FormData): Promise<UploadResult> {
       await client.uploadFrom(Readable.from(buffer), fileName);
 
       const title = fileName.replace(/\.[a-zA-Z0-9]+$/, "");
-      const url = buildPublicUrl(`${remoteDir}/${fileName}`);
+      const url = buildGabiaPublicUrl(`${remoteDir}/${fileName}`);
 
       const { error } = await supabase.from("images").insert({
         title,

@@ -6,16 +6,18 @@ import { deleteImage } from "@/app/admin/actions";
 export default function DeleteImageButton({
   id,
   title,
+  imageUrl,
 }: {
   id: string;
   title: string;
+  imageUrl: string;
 }) {
   const [isPending, startTransition] = useTransition();
 
   function handleClick() {
     if (!confirm(`"${title}" 이미지를 삭제할까요? 되돌릴 수 없어요.`)) return;
     startTransition(async () => {
-      await deleteImage(id);
+      await deleteImage(id, imageUrl);
     });
   }
 

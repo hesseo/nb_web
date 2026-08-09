@@ -218,7 +218,11 @@ export default async function AdminDashboardPage({
                       {img.created_at.slice(0, 10)}
                     </td>
                     <td className="px-4 py-3">
-                      <DeleteImageButton id={img.id} title={img.title} />
+                      <DeleteImageButton
+                        id={img.id}
+                        title={img.title}
+                        imageUrl={img.image_url}
+                      />
                     </td>
                   </tr>
                 ))}

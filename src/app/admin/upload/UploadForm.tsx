@@ -1,28 +1,42 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { uploadImages } from "./actions";
 
 type Props = {
   tabNames: string[];
   parentCategoriesByTab: Record<string, string[]>;
-  subTypeOptionsByTabAndSubcategory: Record<string, Record<string, string[]>>;
 };
 
-export default function UploadForm({
-  tabNames,
-  parentCategoriesByTab,
-  subTypeOptionsByTabAndSubcategory,
-}: Props) {
+function ChevronIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-neutral-500"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
+export default function UploadForm({ tabNames, parentCategoriesByTab }: Props) {
   const [tab, setTab] = useState(tabNames[0] ?? "");
   const [subcategory, setSubcategory] = useState("");
   const [subType, setSubType] = useState("");
+  const [selectedFileNames, setSelectedFileNames] = useState<string[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const parentOptions = parentCategoriesByTab[tab] ?? [];
-  const subTypeOptions = subTypeOptionsByTabAndSubcategory[tab]?.[subcategory] ?? [];
 
   function handleSubmit(formData: FormData) {
     setError(null);
@@ -34,6 +48,7 @@ export default function UploadForm({
         const form = document.getElementById("upload-form") as HTMLFormElement | null;
         form?.reset();
         setSubType("");
+        setSelectedFileNames([]);
       } else {
         setError(result.error);
       }
@@ -48,45 +63,51 @@ export default function UploadForm({
     >
       <div>
         <label className="mb-1.5 block text-sm text-neutral-700">탭</label>
-        <select
-          name="tab"
-          value={tab}
-          onChange={(e) => {
-            setTab(e.target.value);
-            setSubcategory("");
-            setSubType("");
-          }}
-          className="w-full rounded-2xl border border-neutral-300 px-4 py-2.5 text-sm outline-none focus:border-[#0458e7]"
-        >
-          {tabNames.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
+        <div className="relative">
+          <select
+            name="tab"
+            value={tab}
+            onChange={(e) => {
+              setTab(e.target.value);
+              setSubcategory("");
+              setSubType("");
+            }}
+            className="w-full appearance-none rounded-2xl border border-neutral-300 px-4 py-2.5 pr-10 text-sm outline-none focus:border-[#0458e7]"
+          >
+            {tabNames.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <ChevronIcon />
+        </div>
       </div>
 
       <div>
         <label className="mb-1.5 block text-sm text-neutral-700">1차 분류</label>
-        <select
-          name="subcategory"
-          value={subcategory}
-          onChange={(e) => {
-            setSubcategory(e.target.value);
-            setSubType("");
-          }}
-          required
-          className="w-full rounded-2xl border border-neutral-300 px-4 py-2.5 text-sm outline-none focus:border-[#0458e7]"
-        >
-          <option value="" disabled>
-            선택해주세요
-          </option>
-          {parentOptions.map((name) => (
-            <option key={name} value={name}>
-              {name}
+        <div className="relative">
+          <select
+            name="subcategory"
+            value={subcategory}
+            onChange={(e) => {
+              setSubcategory(e.target.value);
+              setSubType("");
+            }}
+            required
+            className="w-full appearance-none rounded-2xl border border-neutral-300 px-4 py-2.5 pr-10 text-sm outline-none focus:border-[#0458e7]"
+          >
+            <option value="" disabled>
+              선택해주세요
             </option>
-          ))}
-        </select>
+            {parentOptions.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <ChevronIcon />
+        </div>
       </div>
 
       <div>
@@ -98,18 +119,13 @@ export default function UploadForm({
           name="subType"
           value={subType}
           onChange={(e) => setSubType(e.target.value)}
-          list="subtype-options"
+          autoComplete="off"
           required
           placeholder="예: 삼진어묵"
           className="w-full rounded-2xl border border-neutral-300 px-4 py-2.5 text-sm outline-none focus:border-[#0458e7]"
         />
-        <datalist id="subtype-options">
-          {subTypeOptions.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
         <p className="mt-1 text-xs text-neutral-400">
-          기존 목록에 있으면 자동완성으로 골라주세요. 없으면 새로 입력하면 돼요.
+          기존 회사와 같은 항목이면 이전과 정확히 같은 이름으로 입력해주세요.
         </p>
       </div>
 
@@ -127,14 +143,61 @@ export default function UploadForm({
 
       <div>
         <label className="mb-1.5 block text-sm text-neutral-700">이미지 파일</label>
+        <label
+          htmlFor="file-input"
+          className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-neutral-300 px-4 py-8 text-center transition-colors hover:border-[#0458e7] hover:bg-neutral-50"
+        >
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="text-neutral-400"
+          >
+            <path d="M12 16V4M12 4 7 9M12 4l5 5" />
+            <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+          </svg>
+          <span className="text-sm font-medium text-neutral-700">
+            클릭해서 이미지 선택
+          </span>
+          <span className="text-xs text-neutral-400">
+            여러 장을 한 번에 선택할 수 있어요
+          </span>
+        </label>
         <input
+          id="file-input"
+          ref={fileInputRef}
           type="file"
           name="files"
           accept="image/*"
           multiple
           required
-          className="w-full text-sm"
+          onChange={(e) =>
+            setSelectedFileNames(Array.from(e.target.files ?? []).map((f) => f.name))
+          }
+          className="hidden"
         />
+        {selectedFileNames.length > 0 && (
+          <p className="mt-2 flex items-start gap-2 text-sm text-neutral-600">
+            <span>
+              {selectedFileNames.length}개 선택됨 — {selectedFileNames.join(", ")}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (fileInputRef.current) fileInputRef.current.value = "";
+                setSelectedFileNames([]);
+              }}
+              className="shrink-0 text-neutral-400 underline hover:text-neutral-600"
+            >
+              선택 취소
+            </button>
+          </p>
+        )}
         <p className="mt-1 text-xs text-neutral-400">
           제목은 파일명(확장자 제외)으로 자동 등록돼요.
         </p>
