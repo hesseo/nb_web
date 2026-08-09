@@ -72,86 +72,65 @@ export default function CategoryFilter({
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative w-full min-w-0 sm:min-w-[200px] sm:flex-1">
-          <select
-            value={parentId}
-            onChange={(e) => onParentChange(e.target.value)}
-            className="w-full appearance-none rounded-2xl border border-neutral-300 px-6 py-3.5 pr-10 text-base focus:border-[#0458e7] focus:outline-none"
-          >
-            <option value="">전체 ({allImages.length})</option>
-            {parents.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({parentCount(c.id)})
-              </option>
-            ))}
-          </select>
-          <ChevronIcon />
-        </div>
-
-        <div className="relative w-full min-w-0 sm:min-w-[160px] sm:flex-1">
-          <select
-            value={childId}
-            onChange={(e) => onChildChange(e.target.value)}
-            disabled={!parentId}
-            className="w-full appearance-none rounded-2xl border border-neutral-300 px-6 py-3.5 pr-10 text-base focus:border-[#0458e7] focus:outline-none disabled:opacity-50"
-          >
-            <option value="">
-              전체 ({parentId ? parentCount(parentId) : allImages.length})
+    <div className="flex flex-wrap items-center gap-3 rounded-xl bg-neutral-50 p-4">
+      <div className="relative w-full sm:w-64">
+        <select
+          value={parentId}
+          onChange={(e) => onParentChange(e.target.value)}
+          className="w-full appearance-none truncate rounded-2xl border border-neutral-300 bg-white px-6 py-3.5 pr-10 text-base focus:border-[#0458e7] focus:outline-none"
+        >
+          <option value="">전체 ({allImages.length})</option>
+          {parents.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name} ({parentCount(c.id)})
             </option>
-            {children.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({childCount(c.id)})
-              </option>
-            ))}
-          </select>
-          <ChevronIcon />
-        </div>
+          ))}
+        </select>
+        <ChevronIcon />
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="flex h-[54px] w-full flex-1 items-center gap-1 rounded-2xl border border-neutral-300 pl-5 pr-2 focus-within:border-[#0458e7]">
-          <input
-            type="text"
-            value={draftKeyword}
-            onChange={(e) => setDraftKeyword(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") submitSearch();
-            }}
-            placeholder="검색어 입력"
-            className="h-full w-full min-w-0 flex-1 text-base outline-none"
-          />
-          {draftKeyword && (
-            <button
-              type="button"
-              onClick={clearSearch}
-              className="flex shrink-0 items-center justify-center rounded-full p-2 text-neutral-400 hover:text-neutral-600"
-              aria-label="검색어 지우기"
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
-          )}
+      <div className="relative w-full sm:w-64">
+        <select
+          value={childId}
+          onChange={(e) => onChildChange(e.target.value)}
+          disabled={!parentId}
+          className="w-full appearance-none truncate rounded-2xl border border-neutral-300 bg-white px-6 py-3.5 pr-10 text-base focus:border-[#0458e7] focus:outline-none disabled:opacity-50"
+        >
+          <option value="">
+            전체 ({parentId ? parentCount(parentId) : allImages.length})
+          </option>
+          {children.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name} ({childCount(c.id)})
+            </option>
+          ))}
+        </select>
+        <ChevronIcon />
+      </div>
+
+      <div className="hidden h-8 w-px bg-neutral-300 sm:block" />
+
+      <div className="flex h-[54px] flex-1 items-center gap-1 rounded-2xl border border-neutral-300 bg-white pl-5 pr-2 focus-within:border-[#0458e7]">
+        <input
+          type="text"
+          value={draftKeyword}
+          onChange={(e) => setDraftKeyword(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") submitSearch();
+          }}
+          placeholder="검색어 입력"
+          className="h-full w-full min-w-0 flex-1 text-base outline-none"
+        />
+        {draftKeyword && (
           <button
             type="button"
-            onClick={submitSearch}
-            className="flex shrink-0 items-center justify-center rounded-full p-2.5 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-[#0458e7]"
-            aria-label="검색"
+            onClick={clearSearch}
+            className="flex shrink-0 items-center justify-center rounded-full p-2 text-neutral-400 hover:text-neutral-600"
+            aria-label="검색어 지우기"
           >
             <svg
-              width="20"
-              height="20"
+              width="16"
+              height="16"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -159,22 +138,19 @@ export default function CategoryFilter({
               strokeLinecap="round"
               strokeLinejoin="round"
             >
-              <circle cx="10.5" cy="10.5" r="6.5" />
-              <path d="m20 20-4.3-4.3" />
+              <path d="M18 6 6 18M6 6l12 12" />
             </svg>
           </button>
-        </div>
-
+        )}
         <button
           type="button"
-          onClick={resetAll}
-          className="flex shrink-0 items-center justify-center gap-1.5 rounded-2xl border border-neutral-300 px-4 py-3.5 text-base text-neutral-600 hover:bg-neutral-50"
-          aria-label="필터 초기화"
-          title="필터 초기화"
+          onClick={submitSearch}
+          className="flex shrink-0 items-center justify-center rounded-full p-2.5 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-[#0458e7]"
+          aria-label="검색"
         >
           <svg
-            width="16"
-            height="16"
+            width="20"
+            height="20"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -182,12 +158,33 @@ export default function CategoryFilter({
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            <path d="M3 12a9 9 0 1 0 3-6.7" />
-            <path d="M3 4v5h5" />
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="m20 20-4.3-4.3" />
           </svg>
-          초기화
         </button>
       </div>
+
+      <button
+        type="button"
+        onClick={resetAll}
+        className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full border border-neutral-300 bg-white text-neutral-600 hover:bg-neutral-100"
+        aria-label="필터 초기화"
+        title="필터 초기화"
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M3 12a9 9 0 1 0 3-6.7" />
+          <path d="M3 4v5h5" />
+        </svg>
+      </button>
     </div>
   );
 }
