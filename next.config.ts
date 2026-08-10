@@ -7,6 +7,11 @@ const nextConfig: NextConfig = {
     ],
     qualities: [75, 100],
   },
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "50mb",
+    },
+  },
 };
 
 export default nextConfig;
