@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { uploadImages } from "./actions";
 
 type Props = {
@@ -8,12 +8,11 @@ type Props = {
   parentCategoriesByTab: Record<string, string[]>;
 };
 
-// 서버 쪽 요청 용량 제한(next.config.ts의 bodySizeLimit: 50mb)보다 여유 있게 잡아서,
-// 넘으면 브라우저 레벨의 깨진 에러 페이지 대신 여기서 먼저 친절한 메시지로 막음
-const MAX_TOTAL_SIZE_BYTES = 40 * 1024 * 1024;
-// 파일을 한 장씩 순서대로 처리하다 보니, 용량이 작아도 개수가 많으면 서버 처리 시간
-// 제한(60초)을 넘길 수 있음 — 넉넉히 여유 두고 개수도 같이 제한
-const MAX_FILE_COUNT = 20;
+// Vercel 서버리스 함수는 요청 하나당 용량 제한이 있어서(플랫폼 레벨, next.config.ts 설정과
+// 별개) 파일을 한꺼번에 묶어 보내면 여러 장일 때 쉽게 초과됨 — 그래서 파일마다 따로따로
+// 요청을 보내고, 개별 파일 용량만 넉넉히 여유 두고 제한함
+const MAX_SINGLE_FILE_BYTES = 4 * 1024 * 1024;
+const MAX_FILE_COUNT = 50;
 
 function formatMB(bytes: number) {
   return (bytes / 1024 / 1024).toFixed(1);
@@ -41,13 +40,15 @@ export default function UploadForm({ tabNames, parentCategoriesByTab }: Props) {
   const [tab, setTab] = useState(tabNames[0] ?? "");
   const [subcategory, setSubcategory] = useState("");
   const [subType, setSubType] = useState("");
-  const [selectedFileNames, setSelectedFileNames] = useState<string[]>([]);
+  const [groupName, setGroupName] = useState("");
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   const parentOptions = parentCategoriesByTab[tab] ?? [];
+  const isPending = progress !== null;
 
   function handleFilesChange(fileList: FileList | null) {
     const files = Array.from(fileList ?? []);
@@ -57,53 +58,91 @@ export default function UploadForm({ tabNames, parentCategoriesByTab }: Props) {
         `한 번에 최대 ${MAX_FILE_COUNT}장까지 올릴 수 있어요 (선택: ${files.length}장). 나눠서 올려주세요.`
       );
       if (fileInputRef.current) fileInputRef.current.value = "";
-      setSelectedFileNames([]);
+      setSelectedFiles([]);
       return;
     }
 
-    const totalSize = files.reduce((sum, f) => sum + f.size, 0);
-    if (totalSize > MAX_TOTAL_SIZE_BYTES) {
+    const tooBig = files.find((f) => f.size > MAX_SINGLE_FILE_BYTES);
+    if (tooBig) {
       setError(
-        `선택한 파일 용량이 너무 커요 (${formatMB(totalSize)}MB / 최대 ${formatMB(
-          MAX_TOTAL_SIZE_BYTES
-        )}MB). 파일 수를 줄이거나 나눠서 올려주세요.`
+        `"${tooBig.name}" 파일이 너무 커요 (${formatMB(tooBig.size)}MB / 장당 최대 ${formatMB(
+          MAX_SINGLE_FILE_BYTES
+        )}MB). 압축하거나 더 작은 파일로 올려주세요.`
       );
       if (fileInputRef.current) fileInputRef.current.value = "";
-      setSelectedFileNames([]);
+      setSelectedFiles([]);
       return;
     }
 
     setError(null);
-    setSelectedFileNames(files.map((f) => f.name));
+    setSelectedFiles(files);
   }
 
-  function handleSubmit(formData: FormData) {
+  function clearSelection() {
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setSelectedFiles([]);
+  }
+
+  async function handleFormSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (selectedFiles.length === 0) {
+      setError("업로드할 파일을 선택해주세요.");
+      return;
+    }
+
     setError(null);
     setSuccessMessage(null);
-    startTransition(async () => {
+    setProgress({ done: 0, total: selectedFiles.length });
+
+    let succeeded = 0;
+    const failed: { name: string; reason: string }[] = [];
+
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const file = selectedFiles[i];
+      const formData = new FormData();
+      formData.set("tab", tab);
+      formData.set("subcategory", subcategory);
+      formData.set("subType", subType);
+      formData.set("groupName", groupName);
+      formData.set("files", file);
+
       try {
         const result = await uploadImages(formData);
         if (result.success) {
-          setSuccessMessage(`${result.count}개 이미지를 업로드했어요.`);
-          const form = document.getElementById("upload-form") as HTMLFormElement | null;
-          form?.reset();
-          setSubType("");
-          setSelectedFileNames([]);
+          succeeded++;
         } else {
-          setError(result.error);
+          failed.push({ name: file.name, reason: result.error });
         }
       } catch {
-        setError(
-          "업로드 요청이 중간에 끊겼어요. 파일 개수나 용량을 줄여서 다시 시도해주세요."
-        );
+        failed.push({ name: file.name, reason: "요청이 중간에 끊겼어요." });
       }
-    });
+
+      setProgress({ done: i + 1, total: selectedFiles.length });
+    }
+
+    setProgress(null);
+
+    if (failed.length === 0) {
+      setSuccessMessage(`${succeeded}개 이미지를 업로드했어요.`);
+      setSubType("");
+      setGroupName("");
+      clearSelection();
+    } else if (succeeded === 0) {
+      setError(
+        `업로드에 모두 실패했어요 — ${failed.map((f) => `${f.name} (${f.reason})`).join(", ")}`
+      );
+    } else {
+      setSuccessMessage(`${succeeded}개 성공`);
+      setError(
+        `${failed.length}개 실패 — ${failed.map((f) => `${f.name} (${f.reason})`).join(", ")}`
+      );
+    }
   }
 
   return (
     <form
       id="upload-form"
-      action={handleSubmit}
+      onSubmit={handleFormSubmit}
       className="max-w-xl space-y-4 rounded-2xl border border-neutral-200 bg-white p-6"
     >
       <div>
@@ -181,6 +220,8 @@ export default function UploadForm({ tabNames, parentCategoriesByTab }: Props) {
         <input
           type="text"
           name="groupName"
+          value={groupName}
+          onChange={(e) => setGroupName(e.target.value)}
           placeholder="비워두면 각각 별개의 이미지로 등록돼요"
           className="w-full rounded-2xl border border-neutral-300 px-4 py-2.5 text-sm outline-none focus:border-[#0458e7]"
         />
@@ -210,31 +251,27 @@ export default function UploadForm({ tabNames, parentCategoriesByTab }: Props) {
             클릭해서 이미지 선택
           </span>
           <span className="text-xs text-neutral-400">
-            여러 장을 한 번에 선택할 수 있어요
+            여러 장을 한 번에 선택할 수 있어요 (장당 최대 {formatMB(MAX_SINGLE_FILE_BYTES)}MB)
           </span>
         </label>
         <input
           id="file-input"
           ref={fileInputRef}
           type="file"
-          name="files"
           accept="image/*"
           multiple
-          required
           onChange={(e) => handleFilesChange(e.target.files)}
           className="hidden"
         />
-        {selectedFileNames.length > 0 && (
+        {selectedFiles.length > 0 && (
           <p className="mt-2 flex items-start gap-2 text-sm text-neutral-600">
             <span>
-              {selectedFileNames.length}개 선택됨 — {selectedFileNames.join(", ")}
+              {selectedFiles.length}개 선택됨 —{" "}
+              {selectedFiles.map((f) => f.name).join(", ")}
             </span>
             <button
               type="button"
-              onClick={() => {
-                if (fileInputRef.current) fileInputRef.current.value = "";
-                setSelectedFileNames([]);
-              }}
+              onClick={clearSelection}
               className="shrink-0 text-neutral-400 underline hover:text-neutral-600"
             >
               선택 취소
@@ -242,10 +279,15 @@ export default function UploadForm({ tabNames, parentCategoriesByTab }: Props) {
           </p>
         )}
         <p className="mt-1 text-xs text-neutral-400">
-          제목은 파일명(확장자 제외)으로 자동 등록돼요.
+          제목은 파일명(확장자 제외)으로 자동 등록돼요. 여러 장은 한 장씩 순서대로 업로드돼요.
         </p>
       </div>
 
+      {progress && (
+        <p className="text-sm text-neutral-600" role="status">
+          {progress.done} / {progress.total} 업로드 중...
+        </p>
+      )}
       {error && (
         <p className="text-sm text-red-600" role="alert">
           {error}
@@ -262,7 +304,7 @@ export default function UploadForm({ tabNames, parentCategoriesByTab }: Props) {
         disabled={isPending}
         className="w-full rounded-2xl bg-[#0458e7] py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0347c0] disabled:opacity-50"
       >
-        {isPending ? "업로드 중..." : "업로드"}
+        {isPending ? `업로드 중... (${progress?.done}/${progress?.total})` : "업로드"}
       </button>
     </form>
   );
