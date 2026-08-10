@@ -9,13 +9,33 @@ type Props = {
 };
 
 // Vercel 서버리스 함수는 요청 하나당 용량 제한이 있어서(플랫폼 레벨, next.config.ts 설정과
-// 별개) 파일을 한꺼번에 묶어 보내면 여러 장일 때 쉽게 초과됨 — 그래서 파일마다 따로따로
-// 요청을 보내고, 개별 파일 용량만 넉넉히 여유 두고 제한함
-const MAX_SINGLE_FILE_BYTES = 4 * 1024 * 1024;
+// 별개) 파일을 전부 한꺼번에 묶어 보내면 여러 장일 때 쉽게 초과됨 — 그래서 이 용량 안에서
+// 최대한 여러 장씩 묶어(배치) 요청 수를 줄이고, 낱장으로 보내는 것보다 빠르게 처리함
+const MAX_BATCH_BYTES = 4 * 1024 * 1024;
 const MAX_FILE_COUNT = 50;
 
 function formatMB(bytes: number) {
   return (bytes / 1024 / 1024).toFixed(1);
+}
+
+// 선택된 파일들을 용량 합이 MAX_BATCH_BYTES를 넘지 않는 선에서 최대한 크게 묶음
+function makeBatches(files: File[], maxBytes: number): File[][] {
+  const batches: File[][] = [];
+  let current: File[] = [];
+  let currentSize = 0;
+
+  for (const file of files) {
+    if (current.length > 0 && currentSize + file.size > maxBytes) {
+      batches.push(current);
+      current = [];
+      currentSize = 0;
+    }
+    current.push(file);
+    currentSize += file.size;
+  }
+  if (current.length > 0) batches.push(current);
+
+  return batches;
 }
 
 function ChevronIcon() {
@@ -62,11 +82,11 @@ export default function UploadForm({ tabNames, parentCategoriesByTab }: Props) {
       return;
     }
 
-    const tooBig = files.find((f) => f.size > MAX_SINGLE_FILE_BYTES);
+    const tooBig = files.find((f) => f.size > MAX_BATCH_BYTES);
     if (tooBig) {
       setError(
         `"${tooBig.name}" 파일이 너무 커요 (${formatMB(tooBig.size)}MB / 장당 최대 ${formatMB(
-          MAX_SINGLE_FILE_BYTES
+          MAX_BATCH_BYTES
         )}MB). 압축하거나 더 작은 파일로 올려주세요.`
       );
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -83,7 +103,7 @@ export default function UploadForm({ tabNames, parentCategoriesByTab }: Props) {
     setSelectedFiles([]);
   }
 
-  async function handleFormSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleFormSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (selectedFiles.length === 0) {
       setError("업로드할 파일을 선택해주세요.");
@@ -94,30 +114,38 @@ export default function UploadForm({ tabNames, parentCategoriesByTab }: Props) {
     setSuccessMessage(null);
     setProgress({ done: 0, total: selectedFiles.length });
 
+    const batches = makeBatches(selectedFiles, MAX_BATCH_BYTES);
     let succeeded = 0;
+    let doneCount = 0;
     const failed: { name: string; reason: string }[] = [];
 
-    for (let i = 0; i < selectedFiles.length; i++) {
-      const file = selectedFiles[i];
+    for (const batch of batches) {
       const formData = new FormData();
       formData.set("tab", tab);
       formData.set("subcategory", subcategory);
       formData.set("subType", subType);
       formData.set("groupName", groupName);
-      formData.set("files", file);
+      for (const file of batch) formData.append("files", file);
 
       try {
         const result = await uploadImages(formData);
         if (result.success) {
-          succeeded++;
+          succeeded += result.count;
         } else {
-          failed.push({ name: file.name, reason: result.error });
+          failed.push({
+            name: batch.map((f) => f.name).join(", "),
+            reason: result.error,
+          });
         }
       } catch {
-        failed.push({ name: file.name, reason: "요청이 중간에 끊겼어요." });
+        failed.push({
+          name: batch.map((f) => f.name).join(", "),
+          reason: "요청이 중간에 끊겼어요.",
+        });
       }
 
-      setProgress({ done: i + 1, total: selectedFiles.length });
+      doneCount += batch.length;
+      setProgress({ done: doneCount, total: selectedFiles.length });
     }
 
     setProgress(null);
@@ -251,7 +279,7 @@ export default function UploadForm({ tabNames, parentCategoriesByTab }: Props) {
             클릭해서 이미지 선택
           </span>
           <span className="text-xs text-neutral-400">
-            여러 장을 한 번에 선택할 수 있어요 (장당 최대 {formatMB(MAX_SINGLE_FILE_BYTES)}MB)
+            여러 장을 한 번에 선택할 수 있어요 (장당 최대 {formatMB(MAX_BATCH_BYTES)}MB)
           </span>
         </label>
         <input
@@ -279,7 +307,7 @@ export default function UploadForm({ tabNames, parentCategoriesByTab }: Props) {
           </p>
         )}
         <p className="mt-1 text-xs text-neutral-400">
-          제목은 파일명(확장자 제외)으로 자동 등록돼요. 여러 장은 한 장씩 순서대로 업로드돼요.
+          제목은 파일명(확장자 제외)으로 자동 등록돼요. 여러 장은 순서대로 나눠서 업로드돼요.
         </p>
       </div>
 
