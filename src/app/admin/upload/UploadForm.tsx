@@ -8,6 +8,17 @@ type Props = {
   parentCategoriesByTab: Record<string, string[]>;
 };
 
+// 서버 쪽 요청 용량 제한(next.config.ts의 bodySizeLimit: 50mb)보다 여유 있게 잡아서,
+// 넘으면 브라우저 레벨의 깨진 에러 페이지 대신 여기서 먼저 친절한 메시지로 막음
+const MAX_TOTAL_SIZE_BYTES = 40 * 1024 * 1024;
+// 파일을 한 장씩 순서대로 처리하다 보니, 용량이 작아도 개수가 많으면 서버 처리 시간
+// 제한(60초)을 넘길 수 있음 — 넉넉히 여유 두고 개수도 같이 제한
+const MAX_FILE_COUNT = 20;
+
+function formatMB(bytes: number) {
+  return (bytes / 1024 / 1024).toFixed(1);
+}
+
 function ChevronIcon() {
   return (
     <svg
@@ -38,19 +49,53 @@ export default function UploadForm({ tabNames, parentCategoriesByTab }: Props) {
 
   const parentOptions = parentCategoriesByTab[tab] ?? [];
 
+  function handleFilesChange(fileList: FileList | null) {
+    const files = Array.from(fileList ?? []);
+
+    if (files.length > MAX_FILE_COUNT) {
+      setError(
+        `한 번에 최대 ${MAX_FILE_COUNT}장까지 올릴 수 있어요 (선택: ${files.length}장). 나눠서 올려주세요.`
+      );
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      setSelectedFileNames([]);
+      return;
+    }
+
+    const totalSize = files.reduce((sum, f) => sum + f.size, 0);
+    if (totalSize > MAX_TOTAL_SIZE_BYTES) {
+      setError(
+        `선택한 파일 용량이 너무 커요 (${formatMB(totalSize)}MB / 최대 ${formatMB(
+          MAX_TOTAL_SIZE_BYTES
+        )}MB). 파일 수를 줄이거나 나눠서 올려주세요.`
+      );
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      setSelectedFileNames([]);
+      return;
+    }
+
+    setError(null);
+    setSelectedFileNames(files.map((f) => f.name));
+  }
+
   function handleSubmit(formData: FormData) {
     setError(null);
     setSuccessMessage(null);
     startTransition(async () => {
-      const result = await uploadImages(formData);
-      if (result.success) {
-        setSuccessMessage(`${result.count}개 이미지를 업로드했어요.`);
-        const form = document.getElementById("upload-form") as HTMLFormElement | null;
-        form?.reset();
-        setSubType("");
-        setSelectedFileNames([]);
-      } else {
-        setError(result.error);
+      try {
+        const result = await uploadImages(formData);
+        if (result.success) {
+          setSuccessMessage(`${result.count}개 이미지를 업로드했어요.`);
+          const form = document.getElementById("upload-form") as HTMLFormElement | null;
+          form?.reset();
+          setSubType("");
+          setSelectedFileNames([]);
+        } else {
+          setError(result.error);
+        }
+      } catch {
+        setError(
+          "업로드 요청이 중간에 끊겼어요. 파일 개수나 용량을 줄여서 다시 시도해주세요."
+        );
       }
     });
   }
@@ -176,9 +221,7 @@ export default function UploadForm({ tabNames, parentCategoriesByTab }: Props) {
           accept="image/*"
           multiple
           required
-          onChange={(e) =>
-            setSelectedFileNames(Array.from(e.target.files ?? []).map((f) => f.name))
-          }
+          onChange={(e) => handleFilesChange(e.target.files)}
           className="hidden"
         />
         {selectedFileNames.length > 0 && (
