@@ -19,8 +19,8 @@ export default function TopTabs({ tabs, activeSlug, onSelect }: Props) {
           fill
           sizes="100vw"
           className="object-cover"
-          quality={100}
           priority
+          unoptimized
         />
       </div>
       <div className="w-full overflow-x-auto border-b border-neutral-200">
