@@ -15,7 +15,7 @@ export default function Footer() {
         />
 
         <div className="space-y-1 text-sm text-neutral-500">
-          <p>대표 | 이왕행 &nbsp;법인명 | 노블컴퍼니</p>
+          <p>대표 | 이왕행 &nbsp;법인명 | (주)노블컴퍼니</p>
           <p>사업자등록번호 | 212-86-05752</p>
           <p>이메일 | noble@e-noble.kr</p>
           <p>문의 | 02-474-1941</p>
