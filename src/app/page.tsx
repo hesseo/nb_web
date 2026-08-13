@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import TopTabs from "@/components/TopTabs";
+import Footer from "@/components/Footer";
 import CategoryFilter from "@/components/CategoryFilter";
 import GalleryGrid from "@/components/GalleryGrid";
 import DetailModal from "@/components/DetailModal";
 import VideoLinkGrid from "@/components/VideoLinkGrid";
+import Pagination from "@/components/Pagination";
 import { tabs } from "@/data/tabs";
 import { getParentCategoriesForTab, parseCategoryId } from "@/data/taxonomy";
 import { fetchTabImages } from "@/lib/gallery";
@@ -21,11 +23,7 @@ export default function Home() {
   const [childId, setChildId] = useState("");
   const [keyword, setKeyword] = useState("");
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [visibleState, setVisibleState] = useState({
-    key: "",
-    count: PAGE_SIZE,
-  });
-  const sentinelRef = useRef<HTMLDivElement>(null);
+  const [pageState, setPageState] = useState({ key: "", page: 1 });
 
   type ImagesState =
     | { tab: string; status: "success"; images: GalleryImage[] }
@@ -106,34 +104,19 @@ export default function Home() {
     [filteredImages]
   );
 
-  // 필터 조건이 바뀌면 처음부터 다시 PAGE_SIZE만큼만 보여줌 — filterKey가 바뀌면 자동으로 리셋된 값을 씀
+  // 필터 조건이 바뀌면 1페이지로 리셋 — filterKey가 바뀌면 자동으로 리셋된 값을 씀
   const filterKey = `${activeTab}|${parentId}|${childId}|${keyword}`;
-  const visibleCount = visibleState.key === filterKey ? visibleState.count : PAGE_SIZE;
-  const visibleEntries = filteredEntries.slice(0, visibleCount);
+  const page = pageState.key === filterKey ? pageState.page : 1;
+  const totalPages = Math.max(1, Math.ceil(filteredEntries.length / PAGE_SIZE));
+  const visibleEntries = filteredEntries.slice(
+    (page - 1) * PAGE_SIZE,
+    page * PAGE_SIZE
+  );
 
-  // 스크롤이 끝에 닿으면 다음 배치를 더 보여줌
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          setVisibleState((prev) => {
-            const currentCount = prev.key === filterKey ? prev.count : PAGE_SIZE;
-            return {
-              key: filterKey,
-              count: Math.min(currentCount + PAGE_SIZE, filteredEntries.length),
-            };
-          });
-        }
-      },
-      { rootMargin: "400px" }
-    );
-
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [filterKey, filteredEntries.length]);
+  function handlePageChange(nextPage: number) {
+    setPageState({ key: filterKey, page: nextPage });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   function handleTabChange(slug: string) {
     setActiveTab(slug);
@@ -194,9 +177,11 @@ export default function Home() {
             ) : (
               <>
                 <GalleryGrid entries={visibleEntries} onSelect={setSelectedIndex} />
-                {visibleCount < filteredEntries.length && (
-                  <div ref={sentinelRef} className="h-10" />
-                )}
+                <Pagination
+                  currentPage={page}
+                  totalPages={totalPages}
+                  onPageChange={handlePageChange}
+                />
               </>
             )}
           </>
@@ -211,6 +196,8 @@ export default function Home() {
           onNavigateEntry={setSelectedIndex}
         />
       )}
+
+      <Footer />
     </div>
   );
 }
