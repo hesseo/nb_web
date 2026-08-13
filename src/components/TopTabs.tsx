@@ -12,7 +12,10 @@ type Props = {
 export default function TopTabs({ tabs, activeSlug, onSelect }: Props) {
   return (
     <div className="w-full">
-      <div className="relative w-full" style={{ aspectRatio: "2000 / 250" }}>
+      <div
+        className="relative w-full max-h-[200px]"
+        style={{ aspectRatio: "2000 / 250" }}
+      >
         <Image
           src="/nb_배너.png"
           alt="노블 배너"

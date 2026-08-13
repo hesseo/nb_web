@@ -15,7 +15,7 @@ import { groupImages } from "@/lib/groupImages";
 import type { Category, GalleryImage } from "@/types/gallery";
 
 const EMPTY_IMAGES: GalleryImage[] = [];
-const PAGE_SIZE = 30;
+const PAGE_SIZE = 20;
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState("media-banner");
