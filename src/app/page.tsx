@@ -137,10 +137,10 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="flex min-h-screen flex-col bg-white">
       <TopTabs tabs={tabs} activeSlug={activeTab} onSelect={handleTabChange} />
 
-      <main className="mx-auto max-w-[1100px] px-4 py-12 sm:px-8">
+      <main className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-12 sm:px-8">
         <div className="mb-10 text-center">
           <h1 className="mb-2 text-2xl font-semibold text-neutral-900">
             {activeTabInfo?.name}
