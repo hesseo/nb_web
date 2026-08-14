@@ -176,7 +176,12 @@ export default function Home() {
               </p>
             ) : (
               <>
-                <GalleryGrid entries={visibleEntries} onSelect={setSelectedIndex} />
+                <GalleryGrid
+                  entries={visibleEntries}
+                  onSelect={(localIndex) =>
+                    setSelectedIndex((page - 1) * PAGE_SIZE + localIndex)
+                  }
+                />
                 <Pagination
                   currentPage={page}
                   totalPages={totalPages}
