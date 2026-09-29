@@ -11,8 +11,8 @@ const pretendard = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "노블",
-  description: "노블 포트폴리오",
+  title: "디자인 포트폴리오",
+  description: "노블 컴퍼니 디자인 포트폴리오",
 };
 
 export default function RootLayout({
