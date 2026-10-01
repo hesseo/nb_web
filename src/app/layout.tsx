@@ -13,6 +13,9 @@ const pretendard = localFont({
 export const metadata: Metadata = {
   title: "디자인 포트폴리오",
   description: "노블 컴퍼니 디자인 포트폴리오",
+  icons: {
+    icon: "/icon.png", // public 폴더 기준 경로 (이름 자유)
+  },
 };
 
 export default function RootLayout({
