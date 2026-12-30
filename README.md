@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 노블 포트폴리오 사이트 & 관리자 페이지
 
-## Getting Started
+마케팅 회사의 의뢰로 12일 동안 혼자 기획·개발·배포·인계한 포트폴리오 사이트입니다.
+개발을 모르는 고객이 **개발자 없이 직접 포트폴리오를 올리고 관리할 수 있는 상태**를 목표로 만들었습니다.
 
-First, run the development server:
+- 사이트: https://portfolio.e-noble.kr/
+- 기간: 2026.08 (12일) · 1인 개발
+- 관리자 페이지는 고객이 실제로 운영 중이라 공개하지 않습니다.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## 해결하려던 문제
+
+- 고객은 개발을 모르는 분들이었고, 납품 뒤에는 새 포트폴리오를 직접 올리고 분류해야 했습니다.
+- 기존에 쌓여 있던 이미지 1,000장 이상은 납품 전에 제가 옮겨 등록해야 했습니다.
+- 이미 쓰고 있던 가비아 이미지 호스팅과 원본 화질은 그대로 지켜야 했습니다.
+
+## 기술 스택
+
+Next.js · TypeScript · Supabase (DB, Auth) · Vercel · 가비아 이미지 호스팅 · Claude Code
+
+## 구조와 판단
+
+```
+[관리자 페이지] ──업로드──> [가비아 이미지 호스팅]  (이미지 파일, 기존 환경 유지)
+       │
+       └──카테고리·이미지 주소──> [Supabase DB]
+                                      │
+[포트폴리오 사이트 (Vercel)] <──조회──┘
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- 이미지를 새 저장소로 옮기면 개발은 쉬워지지만, 고객이 익숙한 운영 방식이 바뀝니다.
+  그래서 **이미지는 기존 가비아에 그대로 두고, 카테고리와 이미지 주소만 Supabase에 저장**했습니다.
+- 기존 이미지는 `scripts/`의 이전 스크립트로 가비아에서 목록을 읽어 DB에 일괄 등록했습니다.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## AI와 일한 방식
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **AI에게 맡긴 것:** 처음 쓰는 Next.js·Supabase·Vercel 학습, 화면과 API 초안 (Claude Code)
+- **직접 판단한 것:** 전체 구조, 고객 조건에 맞는 해결책 선택, 생성 코드의 실행·검토 후 반영
 
-## Learn More
+## 가장 오래 막힌 곳: 업로드 실패
 
-To learn more about Next.js, take a look at the following resources:
+- 고화질 이미지 6장(약 6.6MB)을 한 번에 올리면 업로드가 실패했습니다.
+- AI의 첫 제안대로 Next.js 요청 크기 설정을 50MB로 올렸지만 해결되지 않았습니다.
+- 원인을 다시 좁혀, 배포 환경인 **Vercel의 요청 크기 제한(약 4.5MB)**을 공식 문서에서 직접 확인했습니다.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**버린 것**
+- AI의 첫 해결책이었던 설정 변경
+- 이미지 압축: 가장 쉬운 방법이었지만 고객이 원한 원본 화질을 해치기 때문에 버렸습니다.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+**해결:** 이미지를 4MB 이하 묶음으로 나눠 순서대로 전송하도록 업로드를 바꿨습니다.
 
-## Deploy on Vercel
+## 고객 피드백으로 바꾼 것
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- 개발 중간부터 배포해 고객이 직접 써 보게 했습니다.
+- 처음에는 이미지를 한 화면에 펼쳐 보여 줬지만, 고객은 **같은 회사의 작업물을 한 묶음으로 넘겨 보는 방식**을 원했습니다.
+- 회사별로 묶인 이미지를 썸네일과 화살표로 넘겨 볼 수 있게 바꿨습니다.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 결과
+
+- 기존 이미지 1,000장 이상 등록, 기한 내 납품
+- 사용 방법 안내 후 운영을 고객에게 완전히 인계 → 새 포트폴리오는 고객이 직접 업로드·분류
+- 같은 고객에게서 추가 사이트 제작 의뢰
